@@ -141,6 +141,7 @@ import { getCwdRelativePath, pathsEqual, resolvePath, shortenHomePath } from "..
 import { killTrackedDetachedChildren } from "../../utils/shell.ts";
 import { loadAllHighlightLanguages } from "../../utils/syntax-highlight.ts";
 import { stripBom } from "../../utils/text.ts";
+import { findTodos } from "../../utils/todos.ts";
 import { ensureTool, type ToolStatus } from "../../utils/tools-manager.ts";
 import { checkForNewPiVersion, type LatestPiRelease } from "../../utils/version-check.ts";
 import { reportBug } from "./bug-report.ts";
@@ -3475,6 +3476,11 @@ export class InteractiveMode {
 			}
 			if (text === "/changelog") {
 				this.handleChangelogCommand();
+				this.editor.setText("");
+				return;
+			}
+			if (text === "/todos") {
+				this.handleTodosCommand();
 				this.editor.setText("");
 				return;
 			}
@@ -7070,6 +7076,24 @@ export class InteractiveMode {
 		this.chatContainer.addChild(new ThemedText(() => theme.bold(theme.fg("accent", "What's New")), 1, 0));
 		this.chatContainer.addChild(new Spacer(1));
 		this.chatContainer.addChild(this.createChangelogMarkdown(changelogMarkdown, 1, 1));
+		this.chatContainer.addChild(new DynamicBorder());
+		this.ui.requestRender();
+	}
+
+	private handleTodosCommand(): void {
+		const result = findTodos(this.sessionManager.getCwd());
+		this.chatContainer.addChild(new Spacer(1));
+		this.chatContainer.addChild(new DynamicBorder());
+		this.chatContainer.addChild(new ThemedText(() => theme.bold(theme.fg("accent", "TODOs")), 1, 0));
+		this.chatContainer.addChild(new Spacer(1));
+		if (result.kind === "error") {
+			this.chatContainer.addChild(new Text(theme.fg("error", `Could not list TODOs: ${result.message}`), 1, 0));
+		} else if (result.items.length === 0) {
+			this.chatContainer.addChild(new Text(theme.fg("muted", "No TODO or FIXME comments found."), 1, 0));
+		} else {
+			const lines = result.items.map((item) => `${item.file}:${item.line}  ${item.text}`);
+			this.chatContainer.addChild(new Text(lines.join("\n"), 1, 0));
+		}
 		this.chatContainer.addChild(new DynamicBorder());
 		this.ui.requestRender();
 	}
