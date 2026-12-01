@@ -141,6 +141,7 @@ import { getCwdRelativePath, pathsEqual, resolvePath, shortenHomePath } from "..
 import { killTrackedDetachedChildren } from "../../utils/shell.ts";
 import { loadAllHighlightLanguages } from "../../utils/syntax-highlight.ts";
 import { stripBom } from "../../utils/text.ts";
+import { listTodos, type TodoListResult } from "../../utils/todos.ts";
 import { ensureTool, type ToolStatus } from "../../utils/tools-manager.ts";
 import { checkForNewPiVersion, type LatestPiRelease } from "../../utils/version-check.ts";
 import { reportBug } from "./bug-report.ts";
@@ -3475,6 +3476,11 @@ export class InteractiveMode {
 			}
 			if (text === "/changelog") {
 				this.handleChangelogCommand();
+				this.editor.setText("");
+				return;
+			}
+			if (text === "/todos") {
+				this.handleTodosCommand();
 				this.editor.setText("");
 				return;
 			}
@@ -7072,6 +7078,31 @@ export class InteractiveMode {
 		this.chatContainer.addChild(this.createChangelogMarkdown(changelogMarkdown, 1, 1));
 		this.chatContainer.addChild(new DynamicBorder());
 		this.ui.requestRender();
+	}
+
+	private handleTodosCommand(): void {
+		const result = listTodos(this.sessionManager.getCwd());
+		this.chatContainer.addChild(new Spacer(1));
+		this.chatContainer.addChild(new DynamicBorder());
+		this.chatContainer.addChild(new ThemedText(() => theme.bold(theme.fg("accent", "TODOs")), 1, 0));
+		this.chatContainer.addChild(new Spacer(1));
+		this.chatContainer.addChild(new ThemedText(() => this.formatTodosResult(result), 1, 0));
+		this.chatContainer.addChild(new DynamicBorder());
+		this.ui.requestRender();
+	}
+
+	private formatTodosResult(result: TodoListResult): string {
+		switch (result.kind) {
+			case "not-a-repo":
+				return theme.fg("muted", "Not a git repository; /todos scans git-tracked files.");
+			case "error":
+				return theme.fg("error", `Could not list TODOs: ${result.message}`);
+			case "found":
+				if (result.items.length === 0) return theme.fg("muted", "No TODO or FIXME comments found.");
+				return result.items
+					.map((item) => `${theme.fg("accent", `${item.file}:${item.line}`)}  ${theme.fg("muted", item.text)}`)
+					.join("\n");
+		}
 	}
 
 	/**
