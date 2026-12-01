@@ -1,5 +1,7 @@
 # @earendil-works/pi-tui
 
+This package powers the interactive mode of `packages/coding-agent`.
+
 Minimal terminal UI framework with differential rendering and synchronized output for flicker-free interactive CLI applications.
 
 ## Features
